@@ -67,7 +67,7 @@ Applies to anything written *as* or *for* Cameron: README, blog posts, docs pros
 - **Eyeball the mobile reading fixes on a real phone**: page width gutters, the "Aa" bottom sheet, the feed bubble rings, and focus mode. They're verified in served CSS/HTML only.
 - **Moderation** (deferred by Cameron): reporting posts/comments, plus image moderation for uploads (no nudity, no hate symbols). Pick a free option when we come back to it.
 - **E2E in CI:** the suites are in `tests/e2e/` now, but they only run by hand. Next steps are to port them to Playwright and run them in GitHub Actions against a throwaway Neon branch per PR.
-- The rest of the wishlist lives in README.md → Ideas.
+- The rest of the wishlist lives in docs/ideas.md.
 
 ### Pending Installs / Deferred Setup
 - Node.js >= 22.20.0 (currently 22.19.0; `winget upgrade OpenJS.NodeJS.22`) — required by the Neon skills CLI: `npx neon@latest skills -s neon -s neon-postgres -y`
