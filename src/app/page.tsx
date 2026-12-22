@@ -92,7 +92,7 @@ export default async function Landing() {
             Contents
           </h2>
           <p className="mt-2 text-muted-foreground">Fresh from the hole.</p>
-          <p className="mt-6 hidden font-hand text-xl text-primary lg:block">(updated whenever someone hits publish)</p>
+          <p className="mt-6 hidden font-hand text-xl text-primary lg:block">(new writers get a quick look from me first)</p>
         </div>
         {latest.length === 0 ? (
           <p className="text-center text-muted-foreground sm:text-left">Nothing published yet. Somebody has to go first.</p>

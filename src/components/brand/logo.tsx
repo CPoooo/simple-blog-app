@@ -36,7 +36,8 @@ export function Wordmark({ className }: { className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-2 font-heading text-lg font-semibold tracking-tight", className)}>
       <LogoMark />
-      <span>
+      {/* The smallest phones only have room for the ears. */}
+      <span className="max-[22rem]:hidden">
         Rabbit<span className="text-primary">·</span>Holes
       </span>
     </span>

@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { trust } from "./lib/trust.mjs";
 
 const BASE = "http://localhost:3123";
 const sql = neon(process.env.DATABASE_URL);
@@ -36,6 +37,7 @@ const T1 = `Tagged One ${stamp}`, T2 = `Tagged Draft ${stamp}`;
 
 try {
   const ca = await register(A), cb = await register(B);
+  await trust(sql, A.email);
 
   // 1. normalisation + dedupe + publish
   let r = await submit("/write", "/write", { title: T1, content: body, tags: "Next JS, Rust, rust, ,lifting!!", intent: "publish" }, ca);

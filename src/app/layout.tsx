@@ -62,7 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: READING_SCRIPT }} />
       </head>
       {/* Bottom padding on phones so the tab bar never covers the end of the page. */}
-      <body className="paper-grain min-h-full flex flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <body className="paper-grain min-h-full flex flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <ThemeProvider>
           <a
             href="#main"

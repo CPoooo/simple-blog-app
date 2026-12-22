@@ -2,6 +2,7 @@
 // and keeping it a plain module lets it be tested directly against the database.
 import { and, count, eq, sql } from "drizzle-orm";
 import { getDb, oauthAccounts, users } from "@/db";
+import { isReservedName } from "@/lib/moderation";
 
 export type Provider = "google" | "github" | "facebook";
 
@@ -36,6 +37,7 @@ async function uniqueUsername(hint: string): Promise<string> {
   const db = getDb();
   for (let i = 0; i < 8; i++) {
     const candidate = i === 0 ? base : `${base}${Math.floor(100 + Math.random() * 9900)}`;
+    if (isReservedName(candidate)) continue;
     const taken = await db.query.users.findFirst({ where: eq(users.username, candidate), columns: { id: true } });
     if (!taken) return candidate;
   }

@@ -5,6 +5,7 @@ import { updateTag } from "next/cache";
 import { z } from "zod";
 import { follows, getDb, users } from "@/db";
 import { requireUser } from "@/lib/dal";
+import { isOwner, TRUST_TAG } from "@/lib/moderation";
 import { notify, unnotify } from "@/lib/notifications";
 
 export type FollowResult = { following: boolean; followers: number } | { error: string };
@@ -41,5 +42,7 @@ export async function toggleFollow(rawUserId: unknown): Promise<FollowResult> {
   // Their follower count and my following count both changed.
   updateTag(`follows:${targetId}`);
   updateTag(`follows:${me.id}`);
+  // The owner following someone is what lets them onto the shared pages.
+  if (isOwner(me)) for (const tag of [TRUST_TAG, "discover", "tags"]) updateTag(tag);
   return { following: removed.length === 0, followers: row?.n ?? 0 };
 }

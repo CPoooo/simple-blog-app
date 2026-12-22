@@ -1,6 +1,7 @@
 import "server-only";
 import { asc, eq, sql } from "drizzle-orm";
 import { getDb, tags, userInterests } from "@/db";
+import { isListed, P } from "@/lib/moderation";
 
 /**
  * "Show me something I'll like".
@@ -8,7 +9,7 @@ import { getDb, tags, userInterests } from "@/db";
  * Interest profile: the tags you picked. If you haven't picked any, the tags of posts
  * you've liked stand in, so it still works from day one of liking things.
  *
- * Each candidate (published, not yours, not already liked) gets a score:
+ * Each candidate (listed, not yours, not already liked) gets a score:
  *   2 x interest overlap          (the main signal)
  * + ln(1 + likes)                 (popular, with diminishing returns)
  * + 0.5 if you follow the author
@@ -91,7 +92,7 @@ export async function recommend(userId: number, skip: number[] = []): Promise<Re
              extract(epoch from (now() - p.published_at)) / 86400 as age_days
         from posts p
         join users u on u.id = p.author_id
-       where p.published_at is not null
+       where ${isListed(P)}
          and p.author_id <> ${userId}
          and not exists (select 1 from likes l where l.post_id = p.id and l.user_id = ${userId})
          ${skipClause}
@@ -138,7 +139,7 @@ export async function pickableTags(limit = 40): Promise<{ name: string; posts: n
     select t.name, count(*)::int as posts
       from post_tags pt
       join tags t on t.id = pt.tag_id
-      join posts p on p.id = pt.post_id and p.published_at is not null
+      join posts p on p.id = pt.post_id and ${isListed(P)}
      group by t.name
      order by posts desc, t.name
      limit ${limit}

@@ -12,6 +12,7 @@ npm run test:e2e -- feed social   # just these
 Needs `.env.local` (`DATABASE_URL`, `JWT_SECRET`, and `BLOB_READ_WRITE_TOKEN` for the avatar/image suites). `navbar-html` also reads the gitignored `seed-credentials.local.json`, so seed the database first (`npm run db:seed`).
 
 ## How they work
+- New accounts are kept off the shared pages until the owner (`@cpool`) follows them, so suites that check those pages call `trust()` from `lib/trust.mjs`. On a fresh database, register a `cpool` account first.
 - Forms are submitted the progressive-enhancement way: read the hidden `$ACTION_*` fields out of the page HTML, then POST them with our values.
 - Server actions that have no form are called by ID, looked up in `.next/server/server-reference-manifest.json` (so it has to be the same build that's running).
 - Sessions are either taken from `Set-Cookie` or minted directly with `jose` and `JWT_SECRET` (the `v` claim must match `users.token_version`).
