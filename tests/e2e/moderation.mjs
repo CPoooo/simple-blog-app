@@ -6,7 +6,6 @@ import { SignJWT } from "jose";
 
 const BASE = "http://localhost:3123";
 const OWNER = "cpool";
-const HIDDEN_SLUG = "testing-title-69ab2a"; // in HIDDEN_POSTS, src/lib/moderation.ts
 const sql = neon(process.env.DATABASE_URL);
 const stamp = Date.now().toString(36);
 const TAG = `mod-${stamp}`;
@@ -127,15 +126,27 @@ try {
   await submit(seedPath, `value="${cm.id}"`, { id: cm.id }, co);
   check("the owner can delete a stranger's comment", (await sql.query("select id from comments where id = $1", [cm.id])).length === 0);
 
-  // ---------- hidden posts ----------
-  if (!(await sql.query("select id from posts where slug = $1", [HIDDEN_SLUG])).length) {
-    await sql.query(
-      `insert into posts (author_id, slug, title, content, published_at) values ($1, $2, 'Hidden one', '{"type":"doc","content":[]}', now())`,
-      [owner.id, HIDDEN_SLUG]);
-  }
-  check("a hidden post is not found", NOT_FOUND.test(await get(`/p/${HIDDEN_SLUG}`)));
-  check("...nor on its author's profile", !(await get(`/u/${OWNER}`)).includes(HIDDEN_SLUG));
-  check("...but its author still has it, marked Hidden", />Hidden</.test(await get("/me/posts", co)));
+  // ---------- hiding a single post ----------
+  const [{ id: pid }] = await sql.query("select id from posts where slug = $1", [slug]);
+  const hiddenAt = async () => (await sql.query("select hidden_at from posts where id = $1", [pid]))[0].hidden_at;
+  check("only the owner gets the Hide button", (await get(path, co)).includes("Hide post") && !(await get(path, cn)).includes("Hide post") && !(await get(path)).includes("Hide post"));
+  const hideFields = fieldsOf(await get(path, co), "Hide post");
+  await post(path, hideFields, { id: pid, hide: "1" }, cn);
+  check("the writer can't use it either", (await hiddenAt()) === null);
+  await sql.query("insert into follows (follower_id, following_id) values ($1, $2) on conflict do nothing", [owner.id, nid]); // trusted, so only hiding can remove it
+  await get(path); await get(`/u/${N.username}`); // warm the caches
+  r = await post(path, hideFields, { id: pid, hide: "1" }, co);
+  check("the owner hides a post", r.status === 303 && (await hiddenAt()) !== null, `${r.status} ${r.location}`);
+  check("...its link is not found, even for the writer", NOT_FOUND.test(await get(path)) && NOT_FOUND.test(await get(path, cn)));
+  check("...it's off the profile, tag page, and front page", !(await get(`/u/${N.username}`)).includes(slug) && !(await get(`/tag/${TAG}`)).includes(slug) && !(await get("/")).includes(TITLE));
+  check("...the writer still has it, marked Hidden", />Hidden</.test(await get("/me/posts", cn)));
+  await submit(`/write/${pid}`, 'name="title"', { id: pid, title: TITLE, content: doc(para("Edited.")), tags: TAG, intent: "publish" }, cn);
+  check("...and can't bring it back by publishing again", (await hiddenAt()) !== null && NOT_FOUND.test(await get(path)));
+  html = await get("/review", co);
+  check("...the owner sees it under Hidden posts", html.includes("Hidden posts") && html.includes("Show again"));
+  await post("/review", fieldsOf(html, `value="${pid}"`), { id: pid, hide: "0" }, co);
+  check("Show again brings it back", (await hiddenAt()) === null && (await get(path)).includes("Edited.") && (await get("/")).includes(TITLE));
+  await sql.query("delete from follows where follower_id = $1 and following_id = $2", [owner.id, nid]);
 
   // ---------- link attributes ----------
   const overlay = { type: "link", attrs: { href: "https://example.com/x", class: "fixed inset-0 z-50", rel: "", target: "_self" } };
@@ -167,7 +178,6 @@ try {
 } finally {
   await sql.query("delete from auth_attempts where key like $1 or key in (select 'post:user:' || id from users where email = $2) or key in (select 'comment:user:' || id from users where email = $2)", [`%${fakeIp}%`, N.email]);
   await sql.query("delete from users where email = $1 or email like $2", [N.email, `mr%_${stamp}@example.com`]);
-  await sql.query("delete from posts where slug = $1 and title = 'Hidden one'", [HIDDEN_SLUG]);
   if (madeOwner) await sql.query("delete from users where email = $1", [`owner_${stamp}@example.com`]);
   await sql.query("delete from tags where name = $1", [TAG]);
   console.log("\ncleanup: test users, their posts, comments, and attempts removed");

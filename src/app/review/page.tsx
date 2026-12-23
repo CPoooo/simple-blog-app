@@ -3,15 +3,16 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { FollowButton } from "@/components/follow-button";
+import { HidePostButton } from "@/components/post/hide-post-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/dal";
-import { isOwner, listWaiting } from "@/lib/moderation";
+import { isOwner, listHidden, listWaiting } from "@/lib/moderation";
 
 export const metadata: Metadata = { title: "New writers" };
 
 const when = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-/** Owner only: posts by people who aren't on the shared pages yet. Following one lets them in. */
+/** Owner only: who's waiting to be let onto the shared pages, and which posts are hidden. */
 export default function ReviewPage() {
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-12">
@@ -25,7 +26,7 @@ export default function ReviewPage() {
 async function Waiting() {
   // Not the owner? Then this page doesn't exist.
   if (!isOwner(await requireUser())) notFound();
-  const waiting = await listWaiting();
+  const [waiting, hidden] = await Promise.all([listWaiting(), listHidden()]);
 
   return (
     <>
@@ -53,10 +54,30 @@ async function Waiting() {
                 </h2>
                 {p.excerpt && <p className="mt-1 line-clamp-2 text-sm break-words text-muted-foreground">{p.excerpt}</p>}
               </div>
-              <FollowButton userId={p.authorId} username={p.username} initial={{ following: false, followers: 0 }} signedIn size="sm" />
+              <div className="grid gap-2">
+                <FollowButton userId={p.authorId} username={p.username} initial={{ following: false, followers: 0 }} signedIn size="sm" />
+                <HidePostButton id={p.id} hide />
+              </div>
             </li>
           ))}
         </ul>
+      )}
+      {hidden.length > 0 && (
+        <section aria-labelledby="hidden-heading" className="mt-12">
+          <h2 id="hidden-heading" className="text-center text-2xl font-semibold sm:text-left">
+            Hidden posts
+          </h2>
+          <ul className="mt-4 divide-y border-y">
+            {hidden.map((p) => (
+              <li key={p.id} className="flex items-center justify-between gap-4 py-4">
+                <p className="min-w-0 break-words">
+                  {p.title} <span className="text-sm text-muted-foreground">@{p.author.username}</span>
+                </p>
+                <HidePostButton id={p.id} hide={false} />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </>
   );
