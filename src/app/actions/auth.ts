@@ -7,7 +7,8 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb, users } from "@/db";
 import { loginSchema, registerSchema, type AuthFormState } from "@/lib/definitions";
-import { clearAttempts, clientIp, isLimited, recordAttempt } from "@/lib/rate-limit";
+import { isReservedName } from "@/lib/moderation";
+import { claim, clearAttempts, clientIp, isLimited, LIMITS, recordAttempt } from "@/lib/rate-limit";
 import { createSession, destroySession } from "@/lib/session";
 
 const BCRYPT_COST = 12;
@@ -17,7 +18,6 @@ const MINUTE = 60 * 1000;
 // one machine spraying many accounts or mass-registering.
 const LOGIN_EMAIL = { max: 5, windowMs: 15 * MINUTE };
 const LOGIN_IP = { max: 20, windowMs: 15 * MINUTE };
-const REGISTER_IP = { max: 5, windowMs: 60 * MINUTE };
 
 // Local dev and tests all come from loopback; an unknown IP shouldn't put every such
 // request in one shared bucket. Real clients behind Vercel always have an address.
@@ -39,12 +39,6 @@ export async function register(_prev: AuthFormState, formData: FormData): Promis
     return { errors: z.flattenError(parsed.error).fieldErrors, values };
   }
 
-  const ip = await clientIp();
-  const ipKey = `register:ip:${ip}`;
-  if (ipLimited(ip) && (await isLimited(ipKey, REGISTER_IP.max, REGISTER_IP.windowMs))) {
-    return { message: TOO_MANY, values };
-  }
-
   const { username, email, password } = parsed.data;
   const db = getDb();
 
@@ -52,14 +46,21 @@ export async function register(_prev: AuthFormState, formData: FormData): Promis
     .select({ email: users.email, username: users.username })
     .from(users)
     .where(or(eq(users.email, email), eq(users.username, username)));
-  if (taken.length > 0) {
+  const nameTaken = isReservedName(username) || taken.some((u) => u.username === username);
+  if (taken.length > 0 || nameTaken) {
     return {
       errors: {
         email: taken.some((u) => u.email === email) ? ["An account with this email already exists"] : undefined,
-        username: taken.some((u) => u.username === username) ? ["That username is taken"] : undefined,
+        username: nameTaken ? ["That username is taken"] : undefined,
       },
       values,
     };
+  }
+
+  // Typos and taken names above are free; from here on it counts as a sign-up.
+  const ip = await clientIp();
+  if (ipLimited(ip) && !(await claim(`register:ip:${ip}`, LIMITS.register))) {
+    return { message: TOO_MANY, values };
   }
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
@@ -73,7 +74,6 @@ export async function register(_prev: AuthFormState, formData: FormData): Promis
     return { message: "That email or username was just taken. Please try another.", values };
   }
 
-  if (ipLimited(ip)) await recordAttempt(ipKey);
   // A cached "no such user" for /u/<username> must not outlive the account's creation.
   updateTag(`username:${username}`);
   await createSession(created.id, 0); // new accounts start at token_version 0

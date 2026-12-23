@@ -16,7 +16,7 @@ export function NavTabsView({ variant, signedIn, pathname }: { variant: "top" | 
 
   if (variant === "top") {
     return (
-      <nav aria-label="Main" className="hidden items-center gap-2 md:flex">
+      <nav aria-label="Main" className="hidden items-center gap-2 lg:flex">
         <ul className="flex items-center gap-0.5 rounded-full bg-muted/70 p-1 text-sm">
           {pages.map((item) => {
             const active = isActive(pathname, item);
@@ -54,7 +54,7 @@ export function NavTabsView({ variant, signedIn, pathname }: { variant: "top" | 
   return (
     <nav
       aria-label="Main"
-      className="site-chrome fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="site-chrome fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
     >
       <ul className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map((item) => {
@@ -62,11 +62,11 @@ export function NavTabsView({ variant, signedIn, pathname }: { variant: "top" | 
           const active = isActive(pathname, item);
           const cls = cn(
             "flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] transition-colors",
-            item.action ? "font-medium text-primary" : active ? "font-medium text-primary" : "text-muted-foreground",
+            active ? "font-medium text-primary" : "text-muted-foreground",
           );
           const inner = (
             <>
-              <Icon className={cn("size-5", active && "fill-primary/15")} aria-hidden />
+              <Icon className={cn("size-5", active && "fill-primary/15", item.action && "text-primary")} aria-hidden />
               <span>{item.short}</span>
             </>
           );

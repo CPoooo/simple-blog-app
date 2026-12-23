@@ -10,13 +10,25 @@ const schema = getSchema(editorExtensions);
 export const EMPTY_DOC: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
 /**
+ * The link mark also carries class, rel, and target, and the schema check lets any value
+ * through. Keep only the address, so every link gets the editor's own defaults back.
+ */
+function plainLinks(node: JSONContent): JSONContent {
+  return {
+    ...node,
+    ...(node.marks && { marks: node.marks.map((m) => (m.type === "link" ? { type: "link", attrs: { href: m.attrs?.href } } : m)) }),
+    ...(node.content && { content: node.content.map(plainLinks) }),
+  };
+}
+
+/**
  * Parses client-submitted JSON and checks it against our ProseMirror schema.
  * Unknown node/mark types or malformed structure throw inside fromJSON/check,
  * so only documents our editor could actually have produced get through.
  */
 export function parseDoc(raw: string): JSONContent | null {
   try {
-    const node = Node.fromJSON(schema, JSON.parse(raw));
+    const node = Node.fromJSON(schema, plainLinks(JSON.parse(raw)));
     node.check();
     return node.toJSON() as JSONContent;
   } catch {
@@ -70,5 +82,5 @@ export function makeSlug(title: string): string {
 
 /** Only ever called on documents that already passed parseDoc, never on raw user HTML. */
 export function renderPostHtml(doc: JSONContent): string {
-  return generateHTML(doc, editorExtensions);
+  return generateHTML(plainLinks(doc), editorExtensions);
 }
