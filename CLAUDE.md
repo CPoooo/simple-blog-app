@@ -65,4 +65,4 @@ Applies to anything written *as* or *for* Cameron: README, blog posts, docs pros
 - **Eyeball the mobile reading fixes on a real phone**: page width gutters, the "Aa" bottom sheet, the feed bubble rings, and focus mode. They're verified in served CSS/HTML only.
 - **Moderation:** new writers are held back until approved (see "Who gets seen"). Still deferred by Cameron: reporting posts/comments, plus image moderation for uploads (no nudity, no hate symbols). Pick a free option when we come back to it.
 - **E2E in CI:** the suites are in `tests/e2e/` now, but they only run by hand. Next steps are to port them to Playwright and run them in GitHub Actions against a throwaway Neon branch per PR.
-- The rest of the wishlist lives in README.md → Ideas.
+- The rest of the wishlist lives in docs/ideas.md.
