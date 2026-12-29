@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getDb, users } from "@/db";
 import { requireUser } from "@/lib/dal";
 import { profileSchema } from "@/lib/definitions";
+import { isReservedName } from "@/lib/moderation";
 
 export type ProfileFormState =
   | {
@@ -28,6 +29,11 @@ export async function updateProfile(_prev: ProfileFormState, formData: FormData)
 
   const db = getDb();
   if (username !== user.username) {
+    if (isReservedName(username)) return { errors: { username: ["That username is taken"] }, values };
+    // The site knows its owner and sample writers by name (src/lib/moderation.ts).
+    if (isReservedName(user.username)) {
+      return { errors: { username: ["This username is part of the site's settings, so it can't be changed here"] }, values };
+    }
     const taken = await db.query.users.findFirst({
       where: and(eq(users.username, username), ne(users.id, user.id)),
       columns: { id: true },

@@ -11,6 +11,8 @@ import { requireUser } from "@/lib/dal";
 import { isOwnPostImageUrl } from "@/lib/blob";
 import { docToText, imagesOf, makeExcerpt, makeSlug, parseDoc, readingMinutes } from "@/lib/post-content";
 import { cleanUpPostImages } from "@/lib/post-images";
+import { isTrusted } from "@/lib/moderation";
+import { claim, LIMITS } from "@/lib/rate-limit";
 import { parseTags } from "@/lib/tags";
 
 export type PostFormState =
@@ -100,9 +102,13 @@ export async function savePost(_prev: PostFormState, formData: FormData): Promis
 
   const fields = { title, content: doc, excerpt: makeExcerpt(text), readingMinutes: readingMinutes(text) };
   const db = getDb();
-  const tagIds = await upsertTags(db, tagNames);
 
   if (id === undefined) {
+    const limits = (await isTrusted(user.id)) ? LIMITS.newPost.trusted : LIMITS.newPost.waiting;
+    if (!(await claim(`post:user:${user.id}`, limits))) {
+      return { message: "That's a lot of new posts. Take a breather and try again later (you can still edit the ones you have)." };
+    }
+    const tagIds = await upsertTags(db, tagNames);
     const slug = makeSlug(title);
     // One transaction: the post and its tag links land together or not at all.
     // The link rows find the new post by its (unique) slug, since its id doesn't exist yet.
@@ -132,6 +138,7 @@ export async function savePost(_prev: PostFormState, formData: FormData): Promis
     with: { postTags: { with: { tag: { columns: { name: true } } } } },
   });
   if (!existing) return { message: "That post doesn't exist." };
+  const tagIds = await upsertTags(db, tagNames);
 
   try {
     await db.batch([

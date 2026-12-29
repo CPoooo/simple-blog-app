@@ -1,21 +1,23 @@
 "use server";
 
-import { and, count, eq, isNotNull } from "drizzle-orm";
+import { and, count, eq } from "drizzle-orm";
 import { updateTag } from "next/cache";
 import { z } from "zod";
 import { comments, getDb, likes, posts } from "@/db";
 import { requireUser } from "@/lib/dal";
+import { isLive, isOwner, isTrusted } from "@/lib/moderation";
 import { notify, unnotify } from "@/lib/notifications";
+import { claim, LIMITS } from "@/lib/rate-limit";
 
 const postIdSchema = z.coerce.number().int().positive();
 
 /**
- * Likes and comments only make sense on published posts; drafts are invisible to
- * everyone else. Returns the author (for notifications), or null if not published.
+ * Likes and comments only make sense on live posts; drafts and hidden posts are invisible to
+ * everyone else. Returns the author (for notifications), or null if not live.
  */
 async function publishedAuthor(postId: number): Promise<number | null> {
   const row = await getDb().query.posts.findFirst({
-    where: and(eq(posts.id, postId), isNotNull(posts.publishedAt)),
+    where: and(eq(posts.id, postId), isLive()),
     columns: { authorId: true },
   });
   return row?.authorId ?? null;
@@ -74,6 +76,11 @@ export async function addComment(_prev: CommentFormState, formData: FormData): P
   const authorId = await publishedAuthor(postId);
   if (authorId === null) return { message: "This post isn't accepting comments." };
 
+  const limits = (await isTrusted(user.id)) ? LIMITS.comment.trusted : LIMITS.comment.waiting;
+  if (!(await claim(`comment:user:${user.id}`, limits))) {
+    return { message: "That's a lot of comments. Take a breather and try again later." };
+  }
+
   const [created] = await getDb().insert(comments).values({ postId, authorId: user.id, body }).returning({ id: comments.id });
   // Deleting the comment later cascades this notification away (comment_id foreign key).
   await notify({ recipientId: authorId, actorId: user.id, type: "comment", postId, commentId: created.id });
@@ -87,10 +94,10 @@ export async function deleteComment(formData: FormData): Promise<void> {
   const id = postIdSchema.safeParse(formData.get("id"));
   if (!id.success) return;
 
-  // Ownership is part of the WHERE clause: you can only delete your own comments.
+  // Permission is part of the WHERE clause: your own comments, or any comment for the site's owner.
   const [deleted] = await getDb()
     .delete(comments)
-    .where(and(eq(comments.id, id.data), eq(comments.authorId, user.id)))
+    .where(and(eq(comments.id, id.data), isOwner(user) ? undefined : eq(comments.authorId, user.id)))
     .returning({ postId: comments.postId });
   if (deleted) updateTag(`comments:${deleted.postId}`);
 }

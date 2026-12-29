@@ -2,6 +2,7 @@ import "server-only";
 import { eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, postTags, tags } from "@/db";
+import { isLive, P, trustedAuthor } from "@/lib/moderation";
 
 export const FEED_PAGE_SIZE = 10;
 export const FEED_SORTS = ["latest", "top"] as const;
@@ -80,8 +81,8 @@ export async function getFeedPage(viewerId: number, filters: FeedFilters, cursor
       from posts p
       join users u on u.id = p.author_id
       left join (select post_id, count(*) as n from likes group by post_id) l on l.post_id = p.id
-      left join (select post_id, count(*) as n from comments group by post_id) c on c.post_id = p.id
-      where p.published_at is not null
+      left join (select post_id, count(*) as n from comments where ${trustedAuthor(sql`author_id`)} group by post_id) c on c.post_id = p.id
+      where ${isLive(P)}
         and p.author_id in (select following_id from follows where follower_id = ${viewerId})
         ${author ? sql`and u.username = ${author}` : sql``}
         ${tag ? sql`and exists (select 1 from post_tags pt join tags t on t.id = pt.tag_id where pt.post_id = p.id and t.name = ${tag})` : sql``}
@@ -148,7 +149,7 @@ export async function getFollowedPeople(viewerId: number): Promise<FollowedPerso
            coalesce(max(p.published_at) > now() - interval '3 days', false) as recent
       from follows f
       join users u on u.id = f.following_id
-      left join posts p on p.author_id = u.id and p.published_at is not null
+      left join posts p on p.author_id = u.id and ${isLive(P)}
      where f.follower_id = ${viewerId}
      group by u.id
      order by max(p.published_at) desc nulls last, u.username
@@ -162,7 +163,7 @@ export async function getFeedTags(viewerId: number, limit = 12): Promise<{ name:
     select t.name, count(*)::int as posts
       from post_tags pt
       join tags t on t.id = pt.tag_id
-      join posts p on p.id = pt.post_id and p.published_at is not null
+      join posts p on p.id = pt.post_id and ${isLive(P)}
      where p.author_id in (select following_id from follows where follower_id = ${viewerId})
      group by t.name
      order by posts desc, t.name

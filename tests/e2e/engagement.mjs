@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
+import { trust } from "./lib/trust.mjs";
 
 const BASE = "http://localhost:3123";
 const sql = neon(process.env.DATABASE_URL);
@@ -52,6 +53,7 @@ try {
   check("found toggleLike action id in build manifest", Boolean(TOGGLE));
   const ca = `session=${sessionOf((await submit("/register", "/register", A)).setCookie)}`;
   const cb = `session=${sessionOf((await submit("/register", "/register", B)).setCookie)}`;
+  await trust(sql, A.email, B.email);
 
   let r = await submit("/write", "/write", { title: `Engage ${stamp}`, content: body, tags: "", intent: "publish" }, ca);
   const path = r.location;

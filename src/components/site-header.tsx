@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentUser } from "@/lib/dal";
+import { isOwner } from "@/lib/moderation";
 import { unreadCount } from "@/lib/notifications";
 
 /**
@@ -30,7 +31,7 @@ export function SiteHeader() {
             <Search />
           </Link>
           <ThemeToggle />
-          <Suspense fallback={<Skeleton className="h-8 w-28" />}>
+          <Suspense fallback={<Skeleton className="h-8 w-16 sm:w-28" />}>
             <AccountNav />
           </Suspense>
         </div>
@@ -39,7 +40,7 @@ export function SiteHeader() {
   );
 }
 
-/** Phone-only bottom tab bar; mounted from the layout so it sits outside the header. */
+/** Bottom tab bar for phones and small tablets; mounted from the layout so it sits outside the header. */
 export function BottomTabs() {
   return (
     <Suspense fallback={<NavTabsView variant="bottom" signedIn={false} pathname={null} />}>
@@ -63,7 +64,8 @@ async function AccountNav() {
         <Link href="/login" className={buttonVariants({ variant: "ghost" })}>
           Sign in
         </Link>
-        <Link href="/register" className={buttonVariants()}>
+        {/* Both buttons don't fit next to the logo on a phone; the sign-in page links here too. */}
+        <Link href="/register" className={buttonVariants({ className: "max-[27rem]:hidden" })}>
           Get started
         </Link>
       </>
@@ -92,7 +94,7 @@ async function AccountNav() {
           </span>
         )}
       </Link>
-      <AccountMenu username={user.username} avatarUrl={user.avatarUrl} />
+      <AccountMenu username={user.username} avatarUrl={user.avatarUrl} owner={isOwner(user)} />
     </>
   );
 }

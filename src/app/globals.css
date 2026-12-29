@@ -318,7 +318,11 @@ html[data-read-focus="on"]:has(.reading) body {
   .reading {
     padding-inline: var(--read-gutter);
   }
-  /* Focus mode hides the bottom tab bar, so the reading sheet drops to the bottom edge. */
+}
+
+/* Below lg, where the bottom tab bar lives: focus mode hides the bar, so the reading
+   sheet drops to the bottom edge. */
+@media (max-width: 1023px) {
   html[data-read-focus="on"]:has(.reading) .reading-sheet {
     bottom: 0;
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));

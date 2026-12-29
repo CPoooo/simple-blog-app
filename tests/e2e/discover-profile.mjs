@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { neon } from "@neondatabase/serverless";
+import { trust } from "./lib/trust.mjs";
 
 const BASE = "http://localhost:3123";
 const sql = neon(process.env.DATABASE_URL);
@@ -56,6 +57,7 @@ async function expectedOrder(asOfIso, tag = null) {
 try {
   const reg = await submit("/register", A);
   const ca = `session=${reg.setCookie.match(/session=([^;]*)/)?.[1]}`;
+  await trust(sql, A.email);
 
   // Warm Discover's cached first page BEFORE publishing, so the next check proves invalidation.
   await get("/discover");

@@ -1,5 +1,6 @@
 // Server half of the unsaved-changes flow + editor markup (Cancel, Write/Preview).
 import { neon } from "@neondatabase/serverless";
+import { trust } from "./lib/trust.mjs";
 
 const BASE = "http://localhost:3123";
 const sql = neon(process.env.DATABASE_URL);
@@ -32,6 +33,7 @@ try {
   const reg = await submit("/register", 'name="username"', U);
   const cookie = `session=${reg.res.headers.get("set-cookie").match(/session=([^;]*)/)[1]}`;
   [{ id: uid }] = await sql.query("select id from users where email = $1", [U.email]);
+  await trust(sql, U.email); // new accounts can only start a few posts an hour
 
   const page = (await (await fetch(BASE + "/write", { headers: { cookie } })).text()).replaceAll("<!-- -->", "");
   check("editor has Write / Preview tabs", page.includes('aria-label="Editor mode"') && />write<\/button>/.test(page) && />preview<\/button>/.test(page));

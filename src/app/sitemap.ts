@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
-import { eq, isNotNull, max } from "drizzle-orm";
+import { eq, max } from "drizzle-orm";
 import { getDb, posts, users } from "@/db";
 import { getPopularTags } from "@/lib/discover";
+import { isListed } from "@/lib/moderation";
 import { absoluteUrl } from "@/lib/site";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -12,13 +13,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const db = getDb();
   const [published, authors, topics] = await Promise.all([
-    db.select({ slug: posts.slug, updatedAt: posts.updatedAt }).from(posts).where(isNotNull(posts.publishedAt)),
-    // Only people who've published something get a sitemap entry.
+    db.select({ slug: posts.slug, updatedAt: posts.updatedAt }).from(posts).where(isListed()),
+    // Only trusted people who've published something get a sitemap entry.
     db
       .select({ username: users.username, last: max(posts.publishedAt) })
       .from(users)
       .innerJoin(posts, eq(posts.authorId, users.id))
-      .where(isNotNull(posts.publishedAt))
+      .where(isListed())
       .groupBy(users.username),
     getPopularTags(100),
   ]);

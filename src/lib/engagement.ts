@@ -2,6 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import { bookmarks, comments, getDb, likes } from "@/db";
+import { isHidden, TRUST_TAG, trustedAuthor } from "@/lib/moderation";
 
 /** Public like count. Invalidated by toggleLike via updateTag(`likes:${postId}`). */
 export async function getLikeCount(postId: number): Promise<number> {
@@ -44,22 +45,27 @@ export async function listBookmarks(userId: number) {
       },
     },
   });
-  // A saved post that was later moved back to drafts disappears from the list (but stays saved).
+  // A saved post that was later hidden or moved back to drafts disappears from the list (but stays saved).
   return rows
-    .filter((r) => r.post.publishedAt !== null)
+    .filter((r) => r.post.publishedAt !== null && !isHidden(r.post.slug))
     .map(({ post: { postTags: links, ...post } }) => ({ ...post, tags: links.map((l) => l.tag.name).sort() }));
 }
 
-/** Public comment thread, oldest first. Invalidated by add/delete via updateTag(`comments:${postId}`). */
+/**
+ * Comment thread, oldest first. `trusted` is false for people the owner hasn't approved:
+ * the caller shows those only to the commenter and the owner.
+ * Invalidated by add/delete via updateTag(`comments:${postId}`).
+ */
 export async function getComments(postId: number) {
   "use cache";
-  cacheTag(`comments:${postId}`);
+  cacheTag(`comments:${postId}`, TRUST_TAG);
   cacheLife("minutes");
 
   const thread = await getDb().query.comments.findMany({
     where: eq(comments.postId, postId),
     orderBy: asc(comments.createdAt),
     columns: { id: true, body: true, createdAt: true, authorId: true },
+    extras: (c) => ({ trusted: trustedAuthor(c.authorId).as("trusted") }),
     with: { author: { columns: { username: true, avatarUrl: true } } },
   });
   // A commenter renaming themselves must refresh threads showing their old name.

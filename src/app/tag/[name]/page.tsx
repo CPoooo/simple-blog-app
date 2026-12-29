@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { PostCard } from "@/components/post-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listPublishedByTag } from "@/lib/posts";
 import { normalizeTag } from "@/lib/tags";
+
+export async function generateMetadata({ params }: { params: Promise<{ name: string }> }): Promise<Metadata> {
+  const name = normalizeTag(decodeURIComponent((await params).name));
+  return { title: name ? `#${name}` : "Not found" };
+}
 
 export default function TagPage({ params }: { params: Promise<{ name: string }> }) {
   return (

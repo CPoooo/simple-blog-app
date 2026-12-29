@@ -1,8 +1,9 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { and, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import type { JSONContent } from "@tiptap/core";
 import { getDb, postTags, posts, tags } from "@/db";
+import { isListed, isLive, TRUST_TAG } from "@/lib/moderation";
 
 const tagNames = { postTags: { with: { tag: { columns: { name: true } } } } } as const;
 
@@ -17,12 +18,14 @@ function flattenTags<T extends { postTags: { tag: { name: string } }[] }>(row: T
  */
 export async function getPublishedPost(slug: string) {
   "use cache";
-  cacheTag(`post:${slug}`);
+  cacheTag(`post:${slug}`, TRUST_TAG);
   cacheLife("minutes");
 
   const post = await getDb().query.posts.findFirst({
-    where: and(eq(posts.slug, slug), isNotNull(posts.publishedAt)),
+    where: and(eq(posts.slug, slug), isLive()),
     columns: { id: true, slug: true, title: true, content: true, excerpt: true, readingMinutes: true, publishedAt: true },
+    // Not listed yet (new writer): the page works, but search engines are asked to skip it.
+    extras: (p) => ({ listed: isListed(p).as("listed") }),
     with: { author: { columns: { id: true, username: true, bio: true, avatarUrl: true } }, ...tagNames },
   });
   if (!post) return null;
@@ -56,10 +59,10 @@ export async function listOwnPosts(userId: number) {
     .orderBy(desc(posts.updatedAt));
 }
 
-/** Published posts carrying a tag, newest first. Invalidated when any post using the tag changes. */
+/** Listed posts carrying a tag, newest first. Invalidated when any post using the tag changes. */
 export async function listPublishedByTag(name: string, limit = 30) {
   "use cache";
-  cacheTag(`tag:${name}`);
+  cacheTag(`tag:${name}`, TRUST_TAG);
   cacheLife("minutes");
 
   const db = getDb();
@@ -70,7 +73,7 @@ export async function listPublishedByTag(name: string, limit = 30) {
     .where(eq(tags.name, name));
 
   const rows = await db.query.posts.findMany({
-    where: and(isNotNull(posts.publishedAt), inArray(posts.id, withTag)),
+    where: and(isListed(), inArray(posts.id, withTag)),
     orderBy: desc(posts.publishedAt),
     limit,
     columns: { id: true, authorId: true, slug: true, title: true, excerpt: true, readingMinutes: true, publishedAt: true },
@@ -81,7 +84,7 @@ export async function listPublishedByTag(name: string, limit = 30) {
   return rows.map(flattenTags);
 }
 
-/** Newest published posts, for the landing page's table of contents. */
+/** Newest listed posts, for the landing page's table of contents. */
 export async function getLatestPosts(limit = 6) {
   "use cache";
   // Same tag as Discover: both change exactly when something is published, edited, or deleted.
@@ -89,7 +92,7 @@ export async function getLatestPosts(limit = 6) {
   cacheLife("minutes");
 
   const rows = await getDb().query.posts.findMany({
-    where: isNotNull(posts.publishedAt),
+    where: isListed(),
     orderBy: desc(posts.publishedAt),
     limit,
     columns: { id: true, authorId: true, slug: true, title: true, readingMinutes: true, publishedAt: true },
@@ -100,4 +103,4 @@ export async function getLatestPosts(limit = 6) {
   return rows;
 }
 
-export type PostSummary =Awaited<ReturnType<typeof listPublishedByTag>>[number];
+export type PostSummary = Awaited<ReturnType<typeof listPublishedByTag>>[number];

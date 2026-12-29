@@ -1,8 +1,9 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, postTags, posts, tags } from "@/db";
+import { isListed, P, trustedAuthor } from "@/lib/moderation";
 
 export const DISCOVER_PAGE_SIZE = 10;
 
@@ -77,8 +78,8 @@ export async function getDiscoverPage(opts: { tag: string | null; cursor: Cursor
       from posts p
       join users u on u.id = p.author_id
       left join (select post_id, count(*) as n from likes group by post_id) l on l.post_id = p.id
-      left join (select post_id, count(*) as n from comments group by post_id) c on c.post_id = p.id
-      where p.published_at is not null
+      left join (select post_id, count(*) as n from comments where ${trustedAuthor(sql`author_id`)} group by post_id) c on c.post_id = p.id
+      where ${isListed(P)}
         and p.published_at <= ${at}::timestamp
         ${tag ? sql`and exists (select 1 from post_tags pt join tags t on t.id = pt.tag_id where pt.post_id = p.id and t.name = ${tag})` : sql``}
     ) ranked
@@ -130,7 +131,7 @@ export async function getFirstDiscoverPage(tag: string | null): Promise<Discover
   return page;
 }
 
-/** Tags with the most published posts, for the filter chips. */
+/** Tags with the most listed posts, for the filter chips. */
 export async function getPopularTags(limit = 12) {
   "use cache";
   cacheTag("tags");
@@ -141,7 +142,7 @@ export async function getPopularTags(limit = 12) {
     .from(postTags)
     .innerJoin(tags, eq(tags.id, postTags.tagId))
     .innerJoin(posts, eq(posts.id, postTags.postId))
-    .where(isNotNull(posts.publishedAt))
+    .where(isListed())
     .groupBy(tags.name)
     .orderBy(desc(count()), asc(tags.name))
     .limit(limit);

@@ -1,7 +1,8 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import { and, count, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, sql } from "drizzle-orm";
 import { follows, getDb, posts, users } from "@/db";
+import { isListed, isLive, P, TRUST_TAG, trustedAuthor } from "@/lib/moderation";
 
 const tagNames = { postTags: { with: { tag: { columns: { name: true } } } } } as const;
 const cardColumns = { id: true, slug: true, title: true, excerpt: true, readingMinutes: true, publishedAt: true } as const;
@@ -18,18 +19,19 @@ function flattenTags<T extends { postTags: { tag: { name: string } }[] }>(row: T
 export async function getProfile(username: string) {
   "use cache";
   cacheLife("minutes");
-  cacheTag(`username:${username}`);
+  cacheTag(`username:${username}`, TRUST_TAG);
 
   const db = getDb();
   const user = await db.query.users.findFirst({
     where: eq(users.username, username),
     columns: { id: true, username: true, bio: true, avatarUrl: true, createdAt: true },
+    extras: (u) => ({ trusted: trustedAuthor(u.id).as("trusted") }),
   });
   if (!user) return null;
   cacheTag(`user:${user.id}`, `follows:${user.id}`);
 
   const [[postCount], [followers], [following]] = await Promise.all([
-    db.select({ n: count() }).from(posts).where(and(eq(posts.authorId, user.id), isNotNull(posts.publishedAt))),
+    db.select({ n: count() }).from(posts).where(and(eq(posts.authorId, user.id), isLive())),
     db.select({ n: count() }).from(follows).where(eq(follows.followingId, user.id)),
     db.select({ n: count() }).from(follows).where(eq(follows.followerId, user.id)),
   ]);
@@ -42,7 +44,7 @@ export async function listPublishedByAuthor(authorId: number) {
   cacheTag(`user:${authorId}`);
 
   const rows = await getDb().query.posts.findMany({
-    where: and(eq(posts.authorId, authorId), isNotNull(posts.publishedAt)),
+    where: and(eq(posts.authorId, authorId), isLive()),
     orderBy: desc(posts.publishedAt),
     limit: 50,
     columns: cardColumns,
@@ -67,7 +69,7 @@ export async function getSuggestions(userId: number, limit = 5) {
            count(distinct p.id)::int as posts,
            count(l.post_id)::int as likes
       from users u
-      join posts p on p.author_id = u.id and p.published_at is not null
+      join posts p on p.author_id = u.id and ${isListed(P)}
       left join likes l on l.post_id = p.id
      where u.id <> ${userId}
        and u.id not in (select following_id from follows where follower_id = ${userId})

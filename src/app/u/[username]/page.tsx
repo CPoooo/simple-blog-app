@@ -17,6 +17,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!profile) return { title: "Not found" };
   return {
     title: `@${profile.username}`,
+    ...(profile.trusted ? {} : { robots: { index: false, follow: false } }),
     description: profile.bio ?? `Posts by @${profile.username}`,
     openGraph: { title: `@${profile.username}`, description: profile.bio ?? undefined, type: "profile" },
   };
@@ -58,8 +59,8 @@ async function Profile({ params }: { params: Params }) {
         {profile.bio && <p className="mx-auto max-w-prose leading-7 sm:mx-0">{profile.bio}</p>}
         <dl className="flex justify-center gap-6 text-sm sm:justify-start">
           {[
-            ["posts", profile.posts],
-            ["followers", profile.followers],
+            [profile.posts === 1 ? "post" : "posts", profile.posts],
+            [profile.followers === 1 ? "follower" : "followers", profile.followers],
             ["following", profile.following],
           ].map(([label, n]) => (
             <div key={label} className="flex gap-1.5">

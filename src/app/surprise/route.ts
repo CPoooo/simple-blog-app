@@ -1,9 +1,10 @@
 import { NextResponse, connection, type NextRequest } from "next/server";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
+import { isListed, P } from "@/lib/moderation";
 
 /**
- * "Surprise me": redirect to a random published post. Skips the post you're already
+ * "Surprise me": redirect to a random listed post. Skips the post you're already
  * on (read from the Referer), so clicking it twice in a row always moves you.
  */
 export async function GET(request: NextRequest) {
@@ -17,8 +18,8 @@ export async function GET(request: NextRequest) {
   } catch {}
 
   const result = await getDb().execute(sql`
-    select slug from posts
-     where published_at is not null ${current ? sql`and slug <> ${current}` : sql``}
+    select p.slug from posts p
+     where ${isListed(P)} ${current ? sql`and p.slug <> ${current}` : sql``}
      order by random()
      limit 1
   `);

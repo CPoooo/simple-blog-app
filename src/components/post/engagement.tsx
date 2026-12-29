@@ -3,9 +3,11 @@ import { deleteComment } from "@/app/actions/engagement";
 import { BookmarkButton } from "@/components/post/bookmark-button";
 import { CommentForm } from "@/components/post/comment-form";
 import { LikeButton } from "@/components/post/like-button";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/user-avatar";
 import { getCurrentUser } from "@/lib/dal";
+import { isOwner } from "@/lib/moderation";
 import { getComments, getLikeCount, hasLiked, isBookmarked } from "@/lib/engagement";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
@@ -28,7 +30,10 @@ export async function PostLikes({ postId }: { postId: number }) {
 
 /** Reads the session, so render it inside <Suspense>. */
 export async function PostComments({ postId }: { postId: number }) {
-  const [thread, user] = await Promise.all([getComments(postId), getCurrentUser()]);
+  const [everything, user] = await Promise.all([getComments(postId), getCurrentUser()]);
+  // Someone the owner hasn't approved yet is only heard by themselves and the owner.
+  const moderates = isOwner(user);
+  const thread = everything.filter((c) => c.trusted || moderates || c.authorId === user?.id);
 
   return (
     <section aria-labelledby="comments-heading" className="mt-12 border-t pt-8">
@@ -54,17 +59,18 @@ export async function PostComments({ postId }: { postId: number }) {
           {thread.map((c) => (
             <li key={c.id} className="grid gap-1 text-center sm:text-left">
               <div className="flex flex-wrap items-center justify-center gap-2 text-sm sm:justify-between">
-                <span className="inline-flex items-center gap-2">
+                <span className="inline-flex flex-wrap items-center justify-center gap-2">
                   <UserAvatar username={c.author.username} src={c.author.avatarUrl} className="size-6 text-xs" />
                   <Link href={`/u/${c.author.username}`} className="font-medium hover:underline">
                     @{c.author.username}
                   </Link>
                   <span className="text-muted-foreground"> · {dateFormat.format(c.createdAt)}</span>
+                  {!c.trusted && <Badge variant="secondary">Waiting for approval</Badge>}
                 </span>
-                {user?.id === c.authorId && (
+                {(moderates || user?.id === c.authorId) && (
                   <form action={deleteComment}>
                     <input type="hidden" name="id" value={c.id} />
-                    <Button type="submit" variant="ghost" size="xs" aria-label="Delete your comment">
+                    <Button type="submit" variant="ghost" size="xs" aria-label={user?.id === c.authorId ? "Delete your comment" : `Delete @${c.author.username}'s comment`}>
                       Delete
                     </Button>
                   </form>

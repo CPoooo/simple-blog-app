@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/dal";
+import { isHidden, isTrusted } from "@/lib/moderation";
 import { listOwnPosts } from "@/lib/posts";
 
 export const metadata: Metadata = { title: "My posts" };
@@ -28,7 +29,7 @@ export default function MyPostsPage() {
 
 async function PostList() {
   const user = await requireUser();
-  const mine = await listOwnPosts(user.id);
+  const [mine, trusted] = await Promise.all([listOwnPosts(user.id), isTrusted(user.id)]);
 
   if (mine.length === 0) {
     return (
@@ -39,29 +40,44 @@ async function PostList() {
   }
 
   return (
-    <ul className="divide-y rounded-lg border">
-      {mine.map((post) => (
-        <li key={post.id} className="flex flex-col items-center gap-3 p-4 text-center sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:text-left">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <Link
-                href={post.publishedAt ? `/p/${post.slug}` : `/write/${post.id}`}
-                className="truncate font-medium hover:underline"
-              >
-                {post.title}
-              </Link>
-              <Badge variant={post.publishedAt ? "default" : "secondary"}>{post.publishedAt ? "Published" : "Draft"}</Badge>
+    <>
+      {!trusted && <WaitingNote />}
+      <ul className="divide-y rounded-lg border">
+        {mine.map((post) => (
+          <li key={post.id} className="flex flex-col items-center gap-3 p-4 text-center sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:text-left">
+            <div className="max-w-full min-w-0">
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                <Link
+                  href={post.publishedAt && !isHidden(post.slug) ? `/p/${post.slug}` : `/write/${post.id}`}
+                  className="max-w-full truncate font-medium hover:underline"
+                >
+                  {post.title}
+                </Link>
+                <Badge variant={post.publishedAt && !isHidden(post.slug) ? "default" : "secondary"}>
+                  {!post.publishedAt ? "Draft" : isHidden(post.slug) ? "Hidden" : "Published"}
+                </Badge>
+              </div>
+              {post.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{post.excerpt}</p>}
             </div>
-            {post.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{post.excerpt}</p>}
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link href={`/write/${post.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-              Edit
-            </Link>
-            <DeletePostButton id={post.id} />
-          </div>
-        </li>
-      ))}
-    </ul>
+            <div className="flex shrink-0 items-center gap-2">
+              <Link href={`/write/${post.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                Edit
+              </Link>
+              <DeletePostButton id={post.id} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Shown until the owner approves this writer, so nobody wonders where their post went. */
+function WaitingNote() {
+  return (
+    <p className="mb-6 rounded-lg bg-primary/10 px-4 py-3 text-center text-sm leading-6 sm:text-left">
+      I check new writers by hand (robots, sorry). Until I get to you, your posts work from their own link and your profile, but
+      they won&apos;t show up on Discover, tags, or search.
+    </p>
   );
 }

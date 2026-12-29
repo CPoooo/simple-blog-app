@@ -15,15 +15,15 @@ function tabs(html, marker) {
 
 // signed out
 let h = await (await fetch(BASE + "/discover")).text();
-check("signed out, top tabs: Discover · For you · Surprise", JSON.stringify(tabs(h, "md:flex")) === JSON.stringify(["/discover", "/for-you", "/surprise"]), String(tabs(h, "md:flex")));
-check("signed out, bottom bar: same 3", JSON.stringify(tabs(h, "md:hidden")) === JSON.stringify(["/discover", "/for-you", "/surprise"]), String(tabs(h, "md:hidden")));
+check("signed out, top tabs: Discover · For you · Surprise", JSON.stringify(tabs(h, "lg:flex")) === JSON.stringify(["/discover", "/for-you", "/surprise"]), String(tabs(h, "lg:flex")));
+check("signed out, bottom bar: same 3", JSON.stringify(tabs(h, "lg:hidden")) === JSON.stringify(["/discover", "/for-you", "/surprise"]), String(tabs(h, "lg:hidden")));
 const currentIn = (html, marker) => {
   const nav = html.split('<nav aria-label="Main"').slice(1).map((n) => n.split("</nav>")[0]).filter((n) => n.includes(marker)).at(-1) ?? "";
   return [...nav.matchAll(/<a [^>]*>/g)].filter((m) => m[0].includes('aria-current="page"')).map((m) => m[0].match(/href="([^"]+)"/)[1]);
 };
-check("on /discover exactly the Discover tab is current (top + bottom)", JSON.stringify(currentIn(h, "md:flex")) === '["/discover"]' && JSON.stringify(currentIn(h, "md:hidden")) === '["/discover"]', `${currentIn(h, "md:flex")} | ${currentIn(h, "md:hidden")}`);
+check("on /discover exactly the Discover tab is current (top + bottom)", JSON.stringify(currentIn(h, "lg:flex")) === '["/discover"]' && JSON.stringify(currentIn(h, "lg:hidden")) === '["/discover"]', `${currentIn(h, "lg:flex")} | ${currentIn(h, "lg:hidden")}`);
 const post = await (await fetch(BASE + "/tag/aliens")).text();
-check("on a tag page no tab is current", currentIn(post, "md:flex").length === 0);
+check("on a tag page no tab is current", currentIn(post, "lg:flex").length === 0);
 
 // signed in
 const { accounts } = JSON.parse(readFileSync("./seed-credentials.local.json", "utf8"));
@@ -35,11 +35,11 @@ const res = await fetch(BASE + "/login", { method: "POST", body, redirect: "manu
 const cookie = `session=${res.headers.get("set-cookie").match(/session=([^;]*)/)[1]}`;
 h = await (await fetch(BASE + "/following", { headers: { cookie } })).text();
 const want = ["/feed", "/following", "/for-you", "/discover", "/surprise"];
-check("signed in, top tabs in order: Feed · Following · For you · Discover · Surprise", JSON.stringify(tabs(h, "md:flex")) === JSON.stringify(want), String(tabs(h, "md:flex")));
-check("signed in, bottom bar: same 5", JSON.stringify(tabs(h, "md:hidden")) === JSON.stringify(want), String(tabs(h, "md:hidden")));
+check("signed in, top tabs in order: Feed · Following · For you · Discover · Surprise", JSON.stringify(tabs(h, "lg:flex")) === JSON.stringify(want), String(tabs(h, "lg:flex")));
+check("signed in, bottom bar: same 5", JSON.stringify(tabs(h, "lg:hidden")) === JSON.stringify(want), String(tabs(h, "lg:hidden")));
 check("Surprise is a plain <a> (never prefetched)", !/<a [^>]*href="\/surprise"[^>]*data-prefetch/.test(h) && h.includes('href="/surprise"'));
-check("bottom bar hides in focus mode (site-chrome) and on desktop (md:hidden)", /<nav aria-label="Main" class="site-chrome [^"]*md:hidden/.test(h));
-check("on /following exactly the Following tab is current", JSON.stringify(currentIn(h, "md:flex")) === '["/following"]', String(currentIn(h, "md:flex")));
+check("bottom bar hides in focus mode (site-chrome) and on desktop (lg:hidden)", /<nav aria-label="Main" class="site-chrome [^"]*lg:hidden/.test(h));
+check("on /following exactly the Following tab is current", JSON.stringify(currentIn(h, "lg:flex")) === '["/following"]', String(currentIn(h, "lg:flex")));
 const header = h.split("<header")[1].split("</header>")[0];
 const outsideTabs = header.replace(/<nav aria-label="Main"[\s\S]*?<\/nav>/, "");
 check("header has no stray Discover/Following/For you links outside the tabs", !/href="\/(discover|following|for-you)"/.test(outsideTabs));

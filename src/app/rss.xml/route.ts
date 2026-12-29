@@ -1,6 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { desc, isNotNull } from "drizzle-orm";
+import { desc } from "drizzle-orm";
 import { getDb, posts } from "@/db";
+import { isListed } from "@/lib/moderation";
 import { absoluteUrl, site } from "@/lib/site";
 
 const escape = (s: string) =>
@@ -12,7 +13,7 @@ async function buildFeed() {
   cacheLife("hours");
 
   const latest = await getDb().query.posts.findMany({
-    where: isNotNull(posts.publishedAt),
+    where: isListed(),
     orderBy: desc(posts.publishedAt),
     limit: 30,
     columns: { slug: true, title: true, excerpt: true, publishedAt: true },

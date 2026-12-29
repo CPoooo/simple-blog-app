@@ -79,12 +79,12 @@ FACEBOOK_CLIENT_SECRET=
 
 ## Tests
 
-`npm run test:e2e` runs 14 suites against a real server and a real database: signing up, writing, following, the feed, search and so on. They make their own users and clean up after themselves. How they work is in [`tests/e2e/README.md`](tests/e2e/README.md).
+`npm run test:e2e` runs 15 suites against a real server and a real database: signing up, writing, following, the feed, search and so on. They make their own users and clean up after themselves. How they work is in [`tests/e2e/README.md`](tests/e2e/README.md).
 
 ## Not done yet
 
 - The Google, GitHub and Facebook buttons say "coming soon". The code is there, the keys aren't.
-- Moderation: there is no way to report a post yet.
+- Moderation is half done. A new writer's posts stay off the shared pages until I approve them, but readers can't report a post yet.
 - The tests run by hand, not on every pull request.
 
 The longer wishlist is in [`docs/ideas.md`](docs/ideas.md).

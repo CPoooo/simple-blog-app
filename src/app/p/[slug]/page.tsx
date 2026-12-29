@@ -23,6 +23,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: post.title,
     description: post.excerpt,
+    ...(post.listed ? {} : { robots: { index: false, follow: false } }),
     authors: [{ name: `@${post.author.username}`, url: `/u/${post.author.username}` }],
     openGraph: {
       type: "article",

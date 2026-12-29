@@ -1,9 +1,10 @@
 "use server";
 
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { bookmarks, getDb, posts } from "@/db";
 import { requireUser } from "@/lib/dal";
+import { isLive } from "@/lib/moderation";
 
 export type BookmarkResult = { bookmarked: boolean } | { error: string };
 
@@ -15,7 +16,7 @@ export async function toggleBookmark(rawPostId: unknown): Promise<BookmarkResult
 
   const db = getDb();
   const post = await db.query.posts.findFirst({
-    where: and(eq(posts.id, postId), isNotNull(posts.publishedAt)),
+    where: and(eq(posts.id, postId), isLive()),
     columns: { id: true },
   });
   if (!post) return { error: "Post not found." };
