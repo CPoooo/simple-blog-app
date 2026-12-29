@@ -52,6 +52,7 @@ export async function listOwnPosts(userId: number) {
       title: posts.title,
       excerpt: posts.excerpt,
       publishedAt: posts.publishedAt,
+      hiddenAt: posts.hiddenAt,
       updatedAt: posts.updatedAt,
     })
     .from(posts)

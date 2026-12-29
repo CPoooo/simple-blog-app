@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { FollowButton } from "@/components/follow-button";
+import { HidePostButton } from "@/components/post/hide-post-button";
 import { PostComments, PostLikes } from "@/components/post/engagement";
 import { ReadingProgress } from "@/components/post/reading-progress";
 import { ReadingSettings } from "@/components/post/reading-settings";
@@ -10,6 +11,7 @@ import { TagList } from "@/components/tag-list";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UserAvatar } from "@/components/user-avatar";
 import { getCurrentUser } from "@/lib/dal";
+import { isOwner } from "@/lib/moderation";
 import { getPublishedPost } from "@/lib/posts";
 import { renderPostHtml } from "@/lib/post-content";
 import { isFollowing } from "@/lib/users";
@@ -87,6 +89,9 @@ async function Post({ params }: { params: Params }) {
         <Suspense fallback={<Skeleton className="h-8 w-16" />}>
           <PostLikes postId={post.id} />
         </Suspense>
+        <Suspense fallback={null}>
+          <OwnerTools postId={post.id} />
+        </Suspense>
       </footer>
       {/* reading-extra: hidden in focus mode, so it's just the post. */}
       <aside aria-label="About the author" className="reading-extra mt-10 flex flex-col items-center gap-4 rounded-xl bg-muted/50 p-5 text-center sm:flex-row sm:items-start sm:text-left">
@@ -109,6 +114,11 @@ async function Post({ params }: { params: Params }) {
       </div>
     </article>
   );
+}
+
+/** Only the site's owner gets this. */
+async function OwnerTools({ postId }: { postId: number }) {
+  return isOwner(await getCurrentUser()) ? <HidePostButton id={postId} hide /> : null;
 }
 
 /** Follow button in the author box; hidden on your own posts. */

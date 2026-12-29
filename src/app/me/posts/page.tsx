@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/dal";
-import { isHidden, isTrusted } from "@/lib/moderation";
+import { isTrusted } from "@/lib/moderation";
 import { listOwnPosts } from "@/lib/posts";
 
 export const metadata: Metadata = { title: "My posts" };
@@ -48,13 +48,13 @@ async function PostList() {
             <div className="max-w-full min-w-0">
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                 <Link
-                  href={post.publishedAt && !isHidden(post.slug) ? `/p/${post.slug}` : `/write/${post.id}`}
+                  href={post.publishedAt && !post.hiddenAt ? `/p/${post.slug}` : `/write/${post.id}`}
                   className="max-w-full truncate font-medium hover:underline"
                 >
                   {post.title}
                 </Link>
-                <Badge variant={post.publishedAt && !isHidden(post.slug) ? "default" : "secondary"}>
-                  {!post.publishedAt ? "Draft" : isHidden(post.slug) ? "Hidden" : "Published"}
+                <Badge variant={post.publishedAt && !post.hiddenAt ? "default" : "secondary"}>
+                  {!post.publishedAt ? "Draft" : post.hiddenAt ? "Hidden" : "Published"}
                 </Badge>
               </div>
               {post.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{post.excerpt}</p>}

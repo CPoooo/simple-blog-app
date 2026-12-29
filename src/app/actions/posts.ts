@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/dal";
 import { isOwnPostImageUrl } from "@/lib/blob";
 import { docToText, imagesOf, makeExcerpt, makeSlug, parseDoc, readingMinutes } from "@/lib/post-content";
 import { cleanUpPostImages } from "@/lib/post-images";
-import { isTrusted } from "@/lib/moderation";
+import { isOwner, isTrusted } from "@/lib/moderation";
 import { claim, LIMITS } from "@/lib/rate-limit";
 import { parseTags } from "@/lib/tags";
 
@@ -189,4 +189,23 @@ export async function deletePost(formData: FormData): Promise<void> {
     after(() => cleanUpPostImages(user.id, images));
   }
   redirect("/me/posts");
+}
+
+/** Owner only: take any post off the site, or bring it back. Nothing is deleted. */
+export async function setPostHidden(formData: FormData): Promise<void> {
+  if (!isOwner(await requireUser())) return;
+  const id = parseId(str(formData.get("id")));
+  if (typeof id !== "number") return;
+  const hide = formData.get("hide") === "1";
+
+  const db = getDb();
+  const [changed] = await db
+    .update(posts)
+    .set({ hiddenAt: hide ? new Date() : null })
+    .where(eq(posts.id, id))
+    .returning({ slug: posts.slug, authorId: posts.authorId });
+  if (!changed) return;
+  const links = await db.query.postTags.findMany({ where: eq(postTags.postId, id), with: { tag: { columns: { name: true } } } });
+  refreshCaches(changed.slug, links.map((l) => l.tag.name), changed.authorId);
+  redirect("/review");
 }

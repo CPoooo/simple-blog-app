@@ -49,6 +49,8 @@ export const posts = pgTable(
     readingMinutes: integer("reading_minutes").notNull().default(1),
     // null = draft (author-only); set = published.
     publishedAt: timestamp("published_at"),
+    // Set = the site's owner took it down. Nobody can open it; its author still has it.
+    hiddenAt: timestamp("hidden_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },

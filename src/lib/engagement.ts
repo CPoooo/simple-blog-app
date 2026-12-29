@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 import { bookmarks, comments, getDb, likes } from "@/db";
-import { isHidden, TRUST_TAG, trustedAuthor } from "@/lib/moderation";
+import { TRUST_TAG, trustedAuthor } from "@/lib/moderation";
 
 /** Public like count. Invalidated by toggleLike via updateTag(`likes:${postId}`). */
 export async function getLikeCount(postId: number): Promise<number> {
@@ -40,14 +40,14 @@ export async function listBookmarks(userId: number) {
     limit: 100,
     with: {
       post: {
-        columns: { id: true, slug: true, title: true, excerpt: true, readingMinutes: true, publishedAt: true },
+        columns: { id: true, slug: true, title: true, excerpt: true, readingMinutes: true, publishedAt: true, hiddenAt: true },
         with: { author: { columns: { username: true } }, postTags: { with: { tag: { columns: { name: true } } } } },
       },
     },
   });
   // A saved post that was later hidden or moved back to drafts disappears from the list (but stays saved).
   return rows
-    .filter((r) => r.post.publishedAt !== null && !isHidden(r.post.slug))
+    .filter((r) => r.post.publishedAt !== null && r.post.hiddenAt === null)
     .map(({ post: { postTags: links, ...post } }) => ({ ...post, tags: links.map((l) => l.tag.name).sort() }));
 }
 
